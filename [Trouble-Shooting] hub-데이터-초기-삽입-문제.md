@@ -76,7 +76,8 @@ public class HubDataInitializer {
         return args -> hubRepository.saveAll(hublist);
 
     }
-}```
+}
+```
 </details>
 
 <details>

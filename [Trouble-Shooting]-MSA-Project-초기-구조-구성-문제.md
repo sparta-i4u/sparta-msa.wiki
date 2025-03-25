@@ -18,7 +18,7 @@ build.gradle 파일과 settings.gradle 파일에 추가해야 하는 설정이 �
 
 그리고 루트 경로의 build.gradle과 settings.gradle 내용을 추가한다.
 
-### 루트 경로의 1. build.gradle
+### 1. 루트 경로의 build.gradle
 
 ```gradle
 subprojects {

@@ -5,21 +5,6 @@
 - HubDataInitializer
     
     ```json
-    package com.i4u.hub.infrastructure.config;
-    
-    import com.i4u.hub.domain.model.Hub;
-    import com.i4u.hub.domain.repository.HubRepository;
-    import lombok.RequiredArgsConstructor;
-    import lombok.extern.slf4j.Slf4j;
-    import org.springframework.boot.CommandLineRunner;
-    import org.springframework.context.annotation.Bean;
-    import org.springframework.context.annotation.Configuration;
-    import org.springframework.core.annotation.Order;
-    
-    import java.util.Arrays;
-    import java.util.List;
-    import java.util.UUID;
-    
     @Slf4j
     @Configuration
     @RequiredArgsConstructor
@@ -96,23 +81,6 @@
 - HubConnectionDataInitializer
     
     ```json
-    package com.i4u.hub.infrastructure.config;
-    
-    import com.i4u.hub.domain.model.Hub;
-    import com.i4u.hub.domain.model.HubConnection;
-    import com.i4u.hub.domain.repository.HubConnectionRepository;
-    import com.i4u.hub.domain.repository.HubRepository;
-    import lombok.RequiredArgsConstructor;
-    import lombok.extern.slf4j.Slf4j;
-    import org.springframework.boot.CommandLineRunner;
-    import org.springframework.context.annotation.Bean;
-    import org.springframework.context.annotation.Configuration;
-    import org.springframework.context.annotation.DependsOn;
-    import org.springframework.core.annotation.Order;
-    
-    import java.util.*;
-    import java.util.stream.Collectors;
-    
     @Slf4j
     @Configuration
     @RequiredArgsConstructor
@@ -229,23 +197,6 @@
 - HubDataInitializer
     
     ```json
-    package com.i4u.hub.infrastructure.config;
-    
-    import com.i4u.hub.domain.model.Hub;
-    import com.i4u.hub.domain.model.HubConnection;
-    import com.i4u.hub.domain.repository.HubConnectionRepository;
-    import com.i4u.hub.domain.repository.HubRepository;
-    import lombok.RequiredArgsConstructor;
-    import lombok.extern.slf4j.Slf4j;
-    import org.springframework.boot.CommandLineRunner;
-    import org.springframework.context.annotation.Bean;
-    import org.springframework.context.annotation.Configuration;
-    import org.springframework.context.annotation.DependsOn;
-    import org.springframework.core.annotation.Order;
-    
-    import java.util.*;
-    import java.util.stream.Collectors;
-    
     @Slf4j
     @Configuration
     @RequiredArgsConstructor

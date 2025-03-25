@@ -1,12 +1,10 @@
-알겠습니다. 요청하신 대로 코드 부분을 마크다운 토글(HTML <details> 태그 사용)로 접을 수 있도록 수정해 드리겠습니다.
-
 ⚠️ 문제 상황
 허브 application 이 실행될 때 아래 코드를 통해 17개의 허브 데이터와 24개의 허브 연결 데이터가 들어가야 하는데 Order(1), Order(2) 를 명시해주고 @Bean 에 @DependsOn("initHubData") 을 넣어줬는데도 오류가 발생
 
 <details>
 <summary>HubDataInitializer (문제 상황)</summary>
 
-`Java`
+`Java
 
 @Slf4j
 @Configuration
@@ -78,7 +76,7 @@ public class HubDataInitializer {
         return args -> hubRepository.saveAll(hublist);
 
     }
-}
+}`
 </details>
 
 <details>

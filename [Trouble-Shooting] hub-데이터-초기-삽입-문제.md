@@ -4,7 +4,7 @@
 <details>
 <summary>HubDataInitializer (문제 상황)</summary>
 
-`Java
+```Java
 
 @Slf4j
 @Configuration
@@ -76,7 +76,7 @@ public class HubDataInitializer {
         return args -> hubRepository.saveAll(hublist);
 
     }
-}`
+}```
 </details>
 
 <details>

@@ -83,7 +83,7 @@ public class HubDataInitializer {
 <details>
 <summary>HubConnectionDataInitializer (문제 상황)</summary>
 
-Java
+```Java
 
 @Slf4j
 @Configuration
@@ -183,6 +183,7 @@ public class HubConnectionDataInitializer {
         }
     }
 }
+```
 </details>
 
 허브 데이터가 존재하지않는다고 허브 연결 데이터가 들어가지않는 오류가발생
@@ -198,7 +199,7 @@ public class HubConnectionDataInitializer {
 <details>
 <summary>HubDataInitializer (해결 방안)</summary>
 
-Java
+```Java
 
 @Slf4j
 @Configuration
@@ -376,4 +377,5 @@ public class HubDataInitializer {
         }
     }
 }
+```
 </details>

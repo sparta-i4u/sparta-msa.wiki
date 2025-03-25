@@ -6,7 +6,7 @@
 <details>
 <summary>HubDataInitializer (문제 상황)</summary>
 
-Java
+`Java`
 
 @Slf4j
 @Configuration

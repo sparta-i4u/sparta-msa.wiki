@@ -188,10 +188,10 @@ public class HubConnectionDataInitializer {
 
 허브 데이터가 존재하지않는다고 허브 연결 데이터가 들어가지않는 오류가발생
 
-# 원인
+# ❗ 원인
 트랜잭션 가시성 문제 : 첫 번째 Runner(initHubData)에서 hubRepository.saveAll(hublist)을 실행하는 트랜잭션이 아직 커밋(commit)되지 않은 상태에서 두 번째 Runner(initHubConnectionData)가 시작되어 hubRepository.findAll()을 실행할 수 있습니다. 데이터베이스 트랜잭션 내에서 변경된 내용은 해당 트랜잭션이 커밋되기 전까지는 일반적으로 다른 트랜잭션에서 보이지 않습니다. 스프링이 Runner들의 순서를 지키더라도, 첫 번째 Runner의 트랜잭션이 완전히 완료되고 커밋되기를 기다리지 않고 즉시 두 번째 Runner를 시작할 수 있기 때문에 이런 문제가 발생합니다.
 
-# ❗ 해결 방안
+# 🪄 해결 방안
 하나의 CommandLineRunner 내에서 순차적으로 실행하거나, 하나의 @Transactional 서비스 메소드 내에서 모든 작업을 수행해야 합니다.
 
 저는 구현의 편의성을 위해 하나의 CommandLineRunner 내에서 순차 실행 했습니다.

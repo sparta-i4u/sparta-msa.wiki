@@ -41,7 +41,7 @@
 | TC-1 | 회원가입 (Auth 저장 + Feign User 생성) | ✅ PASS | |
 | TC-2 | 로그인 + JWT 발급 (userId + role 포함) | ✅ PASS | |
 | TC-3 | Gateway → X-User-Id/Role 헤더 전달 | ✅ PASS | Redis Serializable 수정 필요했음 |
-| TC-4 | @RequiresMasterRole AOP 동작 | ⚠️ 미적용 | User 서비스에 Aspect 클래스 없음 |
+| TC-4 | @RequiresMasterRole AOP 동작 | ✅ PASS | MasterRoleAspect 추가 + GlobalExceptionHandler 추가로 수정 완료 |
 | TC-5 | User 서비스 다운 시 캐시 응답 | ✅ PASS | Redis 캐시로 서비스 장애 내성 |
 | TC-6 | role 변경 후 기존 토큰 미반영 | ✅ PASS | Auth/User DB 분리로 동기화 지연 확인 |
 
@@ -118,16 +118,39 @@ Header: Authorization: Bearer <JWT>
 PUT /api/v1/users/{adminUserId}/role/{targetUserId}?newRole=HUB_MANAGER
 ```
 
-**결과**: ⚠️ AOP 어노테이션 미동작
+**결과**: ✅ PASS
 
-**원인 분석**:
-- `UserService.updateUserRole()`에 `@RequiresMasterRole` 어노테이션이 붙어 있음
-- 그러나 User 서비스 내에 해당 어노테이션을 처리하는 **`MasterRoleAspect` 클래스가 없음**
-- Auth 서비스에는 `MasterRoleAspect`가 존재하지만 User 서비스에는 정의되지 않음
-- 결과적으로 HUB_MANAGER로도 role 변경 API 호출 가능 (권한 미검증)
+| 케이스 | HTTP | 메시지 |
+|--------|------|--------|
+| MASTER 계정 호출 | 200 | 사용자 역할 변경 성공 |
+| HUB_MANAGER 계정 호출 | 403 | 권한이 없습니다. |
+| 인증 없음 (토큰 미포함) | 401 | Authorization 헤더가 없습니다. |
 
-**현재 동작**: `adminUserId` PathVariable로 받은 UUID를 통해 DB에서 role 조회 후 `isMaster()` 검증  
-**AOP 검증**: 누락 상태 → User 서비스에 `MasterRoleAspect` 추가 필요
+**수정 내용**:
+
+1. **`MasterRoleAspect` 신규 추가** (`user/infrastructure/security/aop/`)  
+   User 서비스는 Gateway에서 `X-User-Role` 헤더로 인증 정보를 받으므로,  
+   `RequestContextHolder`로 `HttpServletRequest`를 가져와 헤더를 직접 읽어 MASTER 여부 검증
+
+2. **`GlobalExceptionHandler` 신규 추가** (`user/presentation/`)  
+   User 서비스에 `@RestControllerAdvice`가 없어 `UserException(FORBIDDEN)`이 500으로 응답됨  
+   → `CustomException`을 캐치해 `e.getStatus()`에 맞는 HTTP 상태코드로 응답하도록 수정
+
+3. **Gateway `JwtAuthFilter.excludedRoutes` 수정**  
+   기존 `/api/v1/users`가 통째로 제외되어 모든 User 서비스 경로에서 JWT 검증 + 헤더 추가가 스킵됨  
+   → `/api/v1/users` 제거 (sign-in, sign-up만 제외)
+
+4. **`spring-boot-starter-aop` 의존성 추가** (`user/build.gradle`)
+
+**AOP 동작 흐름**:
+```
+Gateway (JwtAuthFilter)
+  → JWT 검증 + X-User-Id, X-User-Role 헤더 추가
+  → User 서비스 전달
+    → MasterRoleAspect (@Around @RequiresMasterRole)
+      → X-User-Role 헤더 읽기
+      → MASTER면 proceed(), 아니면 UserException(PERMISSION_DENIED) → 403
+```
 
 ---
 
@@ -179,7 +202,7 @@ JWT payload에 role이 박혀 있으므로, 토큰 유효기간(1시간) 동안 
 
 | 우선순위 | 이슈 | 영향 범위 | 권장 조치 |
 |----------|------|-----------|-----------|
-| HIGH | User 서비스에 MasterRoleAspect 없음 | 권한 우회 가능 | User 서비스에 Aspect 클래스 추가 |
+| ~~HIGH~~ | ~~User 서비스에 MasterRoleAspect 없음~~ | ~~권한 우회 가능~~ | ✅ 수정 완료 (MasterRoleAspect 추가) |
 | MEDIUM | Auth↔User role 동기화 없음 | role 변경이 즉시 JWT에 미반영 | Feign/이벤트로 Auth DB 동기화 |
 | LOW | UserDetailResponseDto Serializable 누락 | Redis 캐시 실패 (500) | ✅ 이미 수정 완료 |
 | LOW | 로그아웃 블랙리스트 미구현 | 강제 로그아웃 불가 | Redis blacklist 구현 |
@@ -219,7 +242,7 @@ JDK `DefaultSerializer`가 `Serializable`이 아닌 객체를 직렬화하려 �
 | Auth → User Feign 호출 (컴파일 타임 의존 제거 후) | ✅ 정상 |
 | Gateway JWT 파싱 + 헤더 전달 | ✅ 정상 |
 | Redis 캐시 장애 내성 | ✅ 동작 확인 |
-| AOP 권한 어노테이션 | ⚠️ User 서비스 Aspect 누락 |
+| AOP 권한 어노테이션 | ✅ MasterRoleAspect 추가 후 정상 동작 |
 | role 동기화 | ⚠️ Auth↔User DB 독립 → 지연 발생 |
 
 `refactor/auth-user-dep-v2` 리팩토링 목표(컴파일 타임 의존 제거)는 달성됨.  

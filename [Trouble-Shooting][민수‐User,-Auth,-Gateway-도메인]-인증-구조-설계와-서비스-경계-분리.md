@@ -1,0 +1,119 @@
+# 인증 구조 설계와 서비스 경계 분리
+
+> 담당: 민수 · User / Auth / Gateway  
+> 관련 작업: `refactor/auth-user-dep-v2`, PR #45
+
+## 1. 배경
+
+B2B 물류 시스템에서는 MASTER가 사용자 역할을 변경하고, HUB_MANAGER는 허브 운영 기능을 수행합니다. 여러 서비스가 역할 정보를 사용하므로 인증 정보와 권한 판단이 서비스마다 달라지면 권한 우회나 중복 인증 로직이 발생할 수 있었습니다.
+
+따라서 다음 두 가지를 함께 해결해야 했습니다.
+
+1. Auth와 User의 책임·빌드 경계를 분리할 것
+2. Gateway에서 검증한 역할 정보를 downstream 서비스까지 일관되게 전달할 것
+
+---
+
+## 2. Problem
+
+### Auth → User 컴파일 타임 결합
+
+초기 `auth/build.gradle`에는 다음 의존성이 존재했습니다.
+
+```gradle
+implementation project(':user')
+```
+
+Auth가 User의 `UserRole`, 권한 어노테이션, Feign DTO를 직접 import해 서비스는 나뉘었지만 빌드·배포 단위는 함께 묶였습니다.
+
+### 허브 관리자 권한 검증 경로 누락
+
+통합 테스트에서 다음 문제가 발견됐습니다.
+
+- Gateway `excludedRoutes`의 `/api/v1/users`가 전체 User API의 JWT 검증과 `X-User-*` 헤더 전달을 건너뜀
+- User 서비스에 `MasterRoleAspect`가 없어 `@RequiresMasterRole`이 실제 권한을 검증하지 못함
+- `GlobalExceptionHandler`가 없어 권한 예외가 403이 아닌 500으로 응답될 수 있음
+
+즉, JWT를 발급하는 기능은 있었지만 **Gateway → 헤더 → User AOP → HTTP 상태코드**로 이어지는 권한 경로가 완성되지 않은 상태였습니다.
+
+---
+
+## 3. Thinking
+
+### 사용자 권한 확인 방식 비교
+
+| 방식 | 장점 | 한계 |
+|---|---|---|
+| 매 요청 User 재조회 | role 변경 즉시 반영 | User 장애가 인증 경로 전체에 영향, 네트워크 호출 증가 |
+| Gateway 로컬 캐시 | User 호출 감소 | 스케일아웃 시 캐시 불일치와 무효화 관리 필요 |
+| JWT에 userId·role 포함 | User 재조회 없이 Gateway에서 판단 | 토큰 만료 전 role 변경 즉시 반영 불가 |
+
+User 서비스 장애가 인증 전체의 SPOF가 되지 않도록 JWT claim 방식을 선택했습니다. 즉시 role 반영보다 서비스 간 런타임 결합 제거를 우선했고, role 변경 지연은 명시적인 한계로 남겼습니다.
+
+---
+
+## 4. Solution
+
+### 1단계 — 서비스 경계 분리
+
+1. Auth의 dead import 제거
+2. `RequiresAuth`, `RequiresMasterRole`을 common으로 이동
+3. `UserRole`을 common의 공유 계약으로 통합
+4. Feign 요청·응답 DTO를 common으로 이동
+5. `auth/build.gradle`의 `implementation project(':user')` 제거
+
+Auth는 common의 계약만 참조하고, User와는 FeignClient 기반 런타임 HTTP 호출로만 통신하도록 변경했습니다.
+
+### 2단계 — Gateway 중심 인증 컨텍스트 전달
+
+```text
+Client
+  → Gateway JwtAuthFilter
+    → JWT 검증
+    → X-User-Id / X-User-Role 헤더 추가
+      → User 서비스
+        → MasterRoleAspect가 HUB_MANAGER / MASTER 권한 판단
+```
+
+- Gateway의 User 전체 제외 경로를 제거하고 sign-in·sign-up만 인증 제외
+- User 서비스에 `MasterRoleAspect` 추가
+- `@RequiresMasterRole` 호출 시 `X-User-Role`을 읽어 MASTER 여부 검증
+- `GlobalExceptionHandler`를 추가해 인증 없음 401, 권한 부족 403으로 응답
+
+---
+
+## 5. Result
+
+### 서비스 경계
+
+- UserService → Auth 도메인 결합도(CBO) 0건
+- Auth → User는 common DTO를 사용하는 Feign 단방향 참조
+- 순환 의존 없음
+- Auth와 User의 독립 빌드·배포 경계 확보
+
+### 권한 통합 테스트
+
+| 호출 주체 | 기대 권한 | 결과 |
+|---|---|---|
+| MASTER | 사용자 역할 변경 가능 | 200 PASS |
+| HUB_MANAGER | MASTER 전용 역할 변경 차단 | 403 PASS |
+| 인증 없음 | 요청 차단 | 401 PASS |
+
+---
+
+## 6. 회고
+
+처음에는 JWT를 발급하고 모듈을 나누면 인증 구조가 분리됐다고 생각했습니다. 하지만 통합 테스트에서 User API 전체가 Gateway 인증 제외 경로에 포함되고 권한 AOP도 빠진 사실을 확인했습니다.
+
+이후에는 인증 기능의 존재만 확인하지 않고, **Gateway 필터 → 사용자 컨텍스트 전달 → 서비스 권한 판단 → HTTP 응답**까지 전체 경로를 테스트하는 방식으로 바꿨습니다.
+
+---
+
+## 7. 남은 한계
+
+- JWT에 포함된 role은 access token 만료 전까지 즉시 갱신되지 않음
+- Auth DB와 User DB의 role 동기화 이벤트 미구현
+- 즉시 권한 회수가 필요하면 Redis blacklist와 토큰 재발급 전략 필요
+
+상세 검증 결과는 [Auth·User·Gateway 통합 테스트 결과 보고서](%5BTest-Report%5D%5B%EB%AF%BC%EC%88%98%E2%80%90User,-Auth,-Gateway-%EB%8F%84%EB%A9%94%EC%9D%B8%5D-%ED%86%B5%ED%95%A9-%ED%85%8C%EC%8A%A4%ED%8A%B8-%EA%B2%B0%EA%B3%BC-%EB%B3%B4%EA%B3%A0%EC%84%9C)를 참고합니다.
+

@@ -34,6 +34,8 @@ RabbitMQ 내부에서의 execute와 queue는 아래와 같은 그림으로 구�
 
 <img src="https://velog.velcdn.com/images/azuressu/post/292d7396-edcd-4d3d-9810-46f861d76f74/image.png" width="1000" />
 
+*RabbitMQ 적용 구조 — 주문 이벤트를 queue로 전달하고 배송 처리 실패를 error exchange로 반환하는 흐름*
+
 
 주문에서 배송으로 요청을 보내되,
 배송 처리 시 오류가 발생하면 err execute를 통해 order 측에서 받는 로직이다.

@@ -1,8 +1,9 @@
 # ⚠️ 문제 상황
 허브 application 이 실행될 때 아래 코드를 통해 17개의 허브 데이터와 24개의 허브 연결 데이터가 들어가야 하는데 Order(1), Order(2) 를 명시해주고 @Bean 에 @DependsOn("initHubData") 을 넣어줬는데도 오류가 발생
 
-<details>
-<summary>HubDataInitializer (문제 상황)</summary>
+
+### HubDataInitializer (문제 상황)
+
 
 ```Java
 
@@ -78,10 +79,10 @@ public class HubDataInitializer {
     }
 }
 ```
-</details>
 
-<details>
-<summary>HubConnectionDataInitializer (문제 상황)</summary>
+
+### HubConnectionDataInitializer (문제 상황)
+
 
 ```Java
 
@@ -184,7 +185,7 @@ public class HubConnectionDataInitializer {
     }
 }
 ```
-</details>
+
 
 허브 데이터가 존재하지않는다고 허브 연결 데이터가 들어가지않는 오류가발생
 
@@ -196,8 +197,9 @@ public class HubConnectionDataInitializer {
 
 저는 구현의 편의성을 위해 하나의 CommandLineRunner 내에서 순차 실행 했습니다.
 
-<details>
-<summary>HubDataInitializer (해결 방안)</summary>
+
+### HubDataInitializer (해결 방안)
+
 
 ```Java
 
@@ -378,4 +380,3 @@ public class HubDataInitializer {
     }
 }
 ```
-</details>

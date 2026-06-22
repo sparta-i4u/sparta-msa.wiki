@@ -40,6 +40,14 @@ Auth가 User의 `UserRole`, 권한 어노테이션, Feign DTO를 직접 import�
 
 ## 3. Thinking
 
+### 서비스 경계 방식 비교
+
+| 방식 | 장점 | 한계 | 판단 |
+|---|---|---|---|
+| Auth가 User 모듈 직접 참조 | 구현과 타입 공유가 간단 | 인증 정책 변경이 User 빌드·배포까지 확산 | 제외 |
+| 공통 계약 없이 서비스별 DTO 복제 | 모듈 빌드는 분리 | 계약 변경 누락과 중복 관리 발생 | 제외 |
+| common 계약 + Feign 단방향 통신 | 컴파일 경계 분리, 계약 위치 명확 | 공통 계약 버전 관리 필요 | 선택 |
+
 ### 사용자 권한 확인 방식 비교
 
 | 방식 | 장점 | 한계 |
@@ -91,6 +99,8 @@ Client
 - 순환 의존 없음
 - Auth와 User의 독립 빌드·배포 경계 확보
 
+`CBO 0건`은 User 모듈 소스의 import를 정적 분석해 Auth 패키지 참조가 없음을 확인한 값입니다. 런타임 HTTP 호출까지 0이라는 의미는 아닙니다.
+
 ### 권한 통합 테스트
 
 | 호출 주체 | 기대 권한 | 결과 |
@@ -101,7 +111,23 @@ Client
 
 ---
 
-## 6. 회고
+## 6. 검증 근거
+
+| 주장 | 코드·테스트 근거 |
+|---|---|
+| Auth/User 컴파일 경계 분리 | `auth/build.gradle`의 `project(':user')` 제거, common 계약 참조 |
+| Gateway 사용자 컨텍스트 전달 | `JwtAuthFilter`에서 JWT claim을 `X-User-Id`, `X-User-Role`로 전달 |
+| MASTER 권한 통합 | User의 `MasterRoleAspect`와 `@RequiresMasterRole` 적용 |
+| 상태코드 일관성 | MASTER 200, HUB_MANAGER 403, 인증 없음 401 통합 검증 |
+
+- [Auth/User 컴파일 타임 의존성 제거 커밋](https://github.com/sparta-i4u/sparta-msa/commit/487ed39864757f08ead7c55a9ce08bbaf1222437)
+- [Gateway 우회 경로·MASTER AOP 수정 커밋](https://github.com/sparta-i4u/sparta-msa/commit/e8cb29aa145506fdff564f0d35a53e48599a7da8)
+- [서비스 경계 분리 PR #45](https://github.com/sparta-i4u/sparta-msa/pull/45)
+- [Auth·User·Gateway 통합 테스트 결과 보고서](%5BTest-Report%5D%5B%EB%AF%BC%EC%88%98%E2%80%90User,-Auth,-Gateway-%EB%8F%84%EB%A9%94%EC%9D%B8%5D-%ED%86%B5%ED%95%A9-%ED%85%8C%EC%8A%A4%ED%8A%B8-%EA%B2%B0%EA%B3%BC-%EB%B3%B4%EA%B3%A0%EC%84%9C)
+
+---
+
+## 7. 회고
 
 처음에는 JWT를 발급하고 모듈을 나누면 인증 구조가 분리됐다고 생각했습니다. 하지만 통합 테스트에서 User API 전체가 Gateway 인증 제외 경로에 포함되고 권한 AOP도 빠진 사실을 확인했습니다.
 
@@ -109,11 +135,10 @@ Client
 
 ---
 
-## 7. 남은 한계
+## 8. 남은 한계
 
 - JWT에 포함된 role은 access token 만료 전까지 즉시 갱신되지 않음
 - Auth DB와 User DB의 role 동기화 이벤트 미구현
 - 즉시 권한 회수가 필요하면 Redis blacklist와 토큰 재발급 전략 필요
 
-상세 검증 결과는 [Auth·User·Gateway 통합 테스트 결과 보고서](%5BTest-Report%5D%5B%EB%AF%BC%EC%88%98%E2%80%90User,-Auth,-Gateway-%EB%8F%84%EB%A9%94%EC%9D%B8%5D-%ED%86%B5%ED%95%A9-%ED%85%8C%EC%8A%A4%ED%8A%B8-%EA%B2%B0%EA%B3%BC-%EB%B3%B4%EA%B3%A0%EC%84%9C)를 참고합니다.
-
+즉시 권한 회수가 필요한 운영 정책이라면 현재 JWT claim 방식만으로는 충분하지 않습니다. 토큰 수명 단축, refresh token 재발급 정책, Redis blacklist 또는 role 변경 이벤트 동기화를 함께 설계해야 합니다.

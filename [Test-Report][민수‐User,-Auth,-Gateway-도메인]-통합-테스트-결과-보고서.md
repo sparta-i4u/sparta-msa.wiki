@@ -11,7 +11,7 @@
 |------|------|
 | 실행 환경 | 로컬 macOS (Darwin 25.5.0) |
 | DB | H2 in-memory (Auth, User 각각 독립) |
-| Cache | Redis (localhost:6379) |
+| Cache | 인증 테스트 범위에 캐시 미사용 (Redis는 Delivery 배정 순번 관리용) |
 | Service Discovery | Eureka (localhost:19090) |
 
 ### 서비스 포트
@@ -40,10 +40,9 @@
 |----|------|------|------|
 | TC-1 | 회원가입 (Auth 저장 + Feign User 생성) | ✅ PASS | |
 | TC-2 | 로그인 + JWT 발급 (userId + role 포함) | ✅ PASS | |
-| TC-3 | Gateway → X-User-Id/Role 헤더 전달 | ✅ PASS | Redis Serializable 수정 필요했음 |
+| TC-3 | Gateway → X-User-Id/Role 헤더 전달 | ✅ PASS | |
 | TC-4 | @RequiresMasterRole AOP 동작 | ✅ PASS | MasterRoleAspect 추가 + GlobalExceptionHandler 추가로 수정 완료 |
-| TC-5 | User 조회 Redis 직렬화·캐시 저장 | ✅ PASS | User 프로세스가 실행 중인 조회 캐시 범위 |
-| TC-6 | role 변경 후 기존 토큰 미반영 | ✅ PASS | Auth/User DB 분리로 동기화 지연 확인 |
+| TC-5 | role 변경 후 기존 토큰 미반영 | ⚠️ LIMITATION | Auth/User DB 간 role 동기화 미구현 확인 |
 
 ---
 
@@ -106,12 +105,6 @@ Header: Authorization: Bearer <JWT>
 2. 요청에 `X-User-Id`, `X-User-Role` 헤더 추가 후 downstream 전달
 3. User 서비스는 `@RequestHeader`로 수신 → 추가 토큰 검증 불필요
 
-**발생한 이슈 및 수정**:  
-`UserDetailResponseDto`가 `Serializable`을 구현하지 않아 Redis 직렬화 실패 (500)  
-→ `implements Serializable` + `serialVersionUID = 1L` 추가로 해결
-
----
-
 ### TC-4: @RequiresMasterRole 권한 어노테이션
 
 ```bash
@@ -154,20 +147,7 @@ Gateway (JwtAuthFilter)
 
 ---
 
-### TC-5: User 조회 Redis 캐시 범위
-
-**검증 범위**:
-1. User 서비스가 실행 중인 상태에서 사용자 상세 조회
-2. `UserDetailResponseDto` Redis 직렬화
-3. 동일 조회의 Redis 캐시 사용
-
-**설계 확인**: `@Cacheable` + Redis는 User 서비스 내부의 반복 DB 조회를 줄입니다.
-
-**정정**: User 프로세스 자체를 종료하면 User API는 Redis에 접근할 실행 주체도 함께 사라지므로 캐시 응답을 제공할 수 없습니다. Redis 캐시는 DB 조회 감소 수단이며 User 서비스 장애 대응 수단이 아닙니다. Gateway의 JWT 권한 판단이 User 재조회 없이 동작하는 것과 User 조회 캐시는 서로 다른 범위입니다.
-
----
-
-### TC-6: role 변경 후 기존 JWT 미반영
+### TC-5: role 변경 후 기존 JWT 미반영
 
 **시나리오**:
 1. `hub_manager1` (HUB_MANAGER)로 로그인 → 토큰 발급 (role: HUB_MANAGER)
@@ -200,33 +180,7 @@ JWT payload에 role이 박혀 있으므로, 토큰 유효기간(1시간) 동안 
 |----------|------|-----------|-----------|
 | ~~HIGH~~ | ~~User 서비스에 MasterRoleAspect 없음~~ | ~~권한 우회 가능~~ | ✅ 수정 완료 (MasterRoleAspect 추가) |
 | MEDIUM | Auth↔User role 동기화 없음 | role 변경이 즉시 JWT에 미반영 | Feign/이벤트로 Auth DB 동기화 |
-| LOW | UserDetailResponseDto Serializable 누락 | Redis 캐시 실패 (500) | ✅ 이미 수정 완료 |
 | LOW | 로그아웃 블랙리스트 미구현 | 강제 로그아웃 불가 | Redis blacklist 구현 |
-
----
-
-## 수정 사항 (테스트 중 발견 및 수정 완료)
-
-### UserDetailResponseDto Serializable 추가
-
-```java
-// common/src/main/java/com/i4u/common/application/dtos/response/UserDetailResponseDto.java
-public class UserDetailResponseDto implements Serializable {
-    @Serial
-    private static final long serialVersionUID = 1L;
-    // ...
-}
-
-// user/src/main/java/com/i4u/user/application/dtos/response/UserDetailResponseDto.java
-public class UserDetailResponseDto implements Serializable {
-    @Serial
-    private static final long serialVersionUID = 1L;
-    // ...
-}
-```
-
-**이유**: Spring Cache + Redis JDK 직렬화는 `Serializable` 구현 필수  
-JDK `DefaultSerializer`가 `Serializable`이 아닌 객체를 직렬화하려 하면 `IllegalArgumentException` 발생
 
 ---
 
@@ -237,9 +191,10 @@ JDK `DefaultSerializer`가 `Serializable`이 아닌 객체를 직렬화하려 �
 | 서비스 기동 (Eureka + Auth + User + Gateway) | ✅ 정상 |
 | Auth → User Feign 호출 (컴파일 타임 의존 제거 후) | ✅ 정상 |
 | Gateway JWT 파싱 + 헤더 전달 | ✅ 정상 |
-| User 상세 조회 Redis 캐시 | ✅ 직렬화·캐시 저장 확인 |
 | AOP 권한 어노테이션 | ✅ MasterRoleAspect 추가 후 정상 동작 |
 | role 동기화 | ⚠️ Auth↔User DB 독립 → 지연 발생 |
 
 `refactor/auth-user-dep-v2` 리팩토링 목표(컴파일 타임 의존 제거)는 달성됨.  
 추가로 2가지 운영 리스크(AOP 누락, role 동기화)가 발견되어 별도 이슈로 관리 필요.
+
+Redis는 Delivery 도메인의 배송 담당자 배정 순번 관리에 사용하며, 현재 Auth·User·Gateway 통합 테스트 범위에는 포함하지 않습니다.

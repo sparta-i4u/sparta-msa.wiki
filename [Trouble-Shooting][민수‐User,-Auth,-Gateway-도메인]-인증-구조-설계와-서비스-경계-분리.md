@@ -101,12 +101,9 @@ Client
 
 `CBO 0건`은 User 모듈 소스의 import를 정적 분석해 Auth 패키지 참조가 없음을 확인한 값입니다. 런타임 HTTP 호출까지 0이라는 의미는 아닙니다.
 
-### Redis 적용 범위
+### Redis와 인증 구조의 경계
 
-- User 상세 조회에는 `@Cacheable` + Redis가 적용되어 반복 DB 조회를 줄입니다.
-- 사용자 정보·역할 변경과 삭제 시 User 캐시를 무효화합니다.
-- Gateway의 JWT 검증과 권한 판단에는 Redis를 사용하지 않습니다.
-- 따라서 Redis를 “실시간 인증”이나 “권한 변경 즉시 반영”의 근거로 사용하지 않습니다.
+Redis는 Delivery 도메인의 배송 담당자 배정 순번 관리에 사용됩니다. Auth·User·Gateway 인증 흐름에는 적용하지 않았으며, “실시간 인증”이나 “권한 변경 즉시 반영”의 근거로 사용하지 않습니다.
 
 ### 권한 통합 테스트
 
@@ -130,7 +127,7 @@ Client
 - [Auth/User 컴파일 타임 의존성 제거 커밋](https://github.com/sparta-i4u/sparta-msa/commit/487ed39864757f08ead7c55a9ce08bbaf1222437)
 - [Gateway 우회 경로·MASTER AOP 수정 커밋](https://github.com/sparta-i4u/sparta-msa/commit/e8cb29aa145506fdff564f0d35a53e48599a7da8)
 - [서비스 경계 분리 PR #45](https://github.com/sparta-i4u/sparta-msa/pull/45)
-- [루트 Gradle 잔존 의존 제거·User 캐시 무효화·README 범위 정정](https://github.com/sparta-i4u/sparta-msa/commit/da886c4)
+- [루트 Gradle 잔존 의존 제거·README 인증 범위 정정](https://github.com/sparta-i4u/sparta-msa/commit/da886c4)
 - [Auth·User·Gateway 통합 테스트 결과 보고서](%5BTest-Report%5D%5B%EB%AF%BC%EC%88%98%E2%80%90User,-Auth,-Gateway-%EB%8F%84%EB%A9%94%EC%9D%B8%5D-%ED%86%B5%ED%95%A9-%ED%85%8C%EC%8A%A4%ED%8A%B8-%EA%B2%B0%EA%B3%BC-%EB%B3%B4%EA%B3%A0%EC%84%9C)
 
 ---

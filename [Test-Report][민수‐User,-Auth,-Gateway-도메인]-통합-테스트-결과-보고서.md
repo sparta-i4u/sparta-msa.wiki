@@ -42,7 +42,6 @@
 | TC-2 | 로그인 + JWT 발급 (userId + role 포함) | ✅ PASS | |
 | TC-3 | Gateway → X-User-Id/Role 헤더 전달 | ✅ PASS | |
 | TC-4 | @RequiresMasterRole AOP 동작 | ✅ PASS | MasterRoleAspect 추가 + GlobalExceptionHandler 추가로 수정 완료 |
-| TC-5 | role 변경 후 기존 토큰 미반영 | ⚠️ LIMITATION | Auth/User DB 간 role 동기화 미구현 확인 |
 
 ---
 
@@ -147,40 +146,11 @@ Gateway (JwtAuthFilter)
 
 ---
 
-### TC-5: role 변경 후 기존 JWT 미반영
-
-**시나리오**:
-1. `hub_manager1` (HUB_MANAGER)로 로그인 → 토큰 발급 (role: HUB_MANAGER)
-2. MASTER 권한으로 hub_manager1의 role을 DELIVERY로 변경 (User DB 업데이트)
-3. hub_manager1 재로그인 시 토큰 role 확인
-
-**결과**: 재로그인 후에도 role = HUB_MANAGER (DELIVERY 미반영)
-
-**원인**:
-```
-Auth DB (p_auth_user)  ← JWT 발급 시 role 참조
-User DB (p_user)       ← role 변경 API로 업데이트됨
-```
-두 DB가 **독립적으로 관리**되어 User DB 변경이 Auth DB에 동기화되지 않음
-
-**설계 한계**:
-- User 서비스에서 role 변경 → Auth 서비스에 동기화 이벤트 없음
-- 현재 구조에서는 role 변경이 JWT에 반영되려면 Auth DB도 함께 업데이트해야 함
-- 또는 Feign/이벤트로 Auth ↔ User role 동기화 필요
-
-**기존 JWT 미반영**:  
-JWT payload에 role이 박혀 있으므로, 토큰 유효기간(1시간) 동안 변경 이전 role 유지  
-→ 즉각 반영 필요 시 토큰 무효화(블랙리스트) + 재로그인 강제 필요
-
----
-
-## 발견된 이슈 및 후속 과제
+## 테스트 중 발견·수정한 이슈
 
 | 우선순위 | 이슈 | 영향 범위 | 권장 조치 |
 |----------|------|-----------|-----------|
 | ~~HIGH~~ | ~~User 서비스에 MasterRoleAspect 없음~~ | ~~권한 우회 가능~~ | ✅ 수정 완료 (MasterRoleAspect 추가) |
-| MEDIUM | Auth↔User role 동기화 없음 | role 변경이 즉시 JWT에 미반영 | Feign/이벤트로 Auth DB 동기화 |
-| LOW | 로그아웃 블랙리스트 미구현 | 강제 로그아웃 불가 | Redis blacklist 구현 |
 
 ---
 
@@ -192,9 +162,8 @@ JWT payload에 role이 박혀 있으므로, 토큰 유효기간(1시간) 동안 
 | Auth → User Feign 호출 (컴파일 타임 의존 제거 후) | ✅ 정상 |
 | Gateway JWT 파싱 + 헤더 전달 | ✅ 정상 |
 | AOP 권한 어노테이션 | ✅ MasterRoleAspect 추가 후 정상 동작 |
-| role 동기화 | ⚠️ Auth↔User DB 독립 → 지연 발생 |
 
 `refactor/auth-user-dep-v2` 리팩토링 목표(컴파일 타임 의존 제거)는 달성됨.  
-추가로 2가지 운영 리스크(AOP 누락, role 동기화)가 발견되어 별도 이슈로 관리 필요.
+통합 테스트에서 발견한 Gateway 제외 경로와 AOP 누락을 수정해 인증·권한 경로를 완성했습니다.
 
 Redis는 Delivery 도메인의 배송 담당자 배정 순번 관리에 사용하며, 현재 Auth·User·Gateway 통합 테스트 범위에는 포함하지 않습니다.

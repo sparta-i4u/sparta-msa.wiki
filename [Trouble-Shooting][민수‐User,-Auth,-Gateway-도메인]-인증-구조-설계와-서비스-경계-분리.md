@@ -1,4 +1,4 @@
-# 인증 구조 설계와 서비스 경계 분리
+# 인증 구조 적용과 서비스 경계 분리
 
 > 담당: 민수 · User / Auth / Gateway  
 > 관련 작업: `refactor/auth-user-dep-v2`, PR #45
@@ -48,21 +48,21 @@ Auth가 User의 `UserRole`, 권한 어노테이션, Feign DTO를 직접 import�
 | 공통 계약 없이 서비스별 DTO 복제 | 모듈 빌드는 분리 | 계약 변경 누락과 중복 관리 발생 | 제외 |
 | common 계약 + Feign 단방향 통신 | 컴파일 경계 분리, 계약 위치 명확 | 공통 계약 버전 관리 필요 | 선택 |
 
-### 사용자 권한 확인 방식 비교
+### 사용자 권한 컨텍스트 전달 방식 비교
 
 | 방식 | 장점 | 한계 |
 |---|---|---|
 | 매 요청 User 재조회 | role 변경 즉시 반영 | User 장애가 인증 경로 전체에 영향, 네트워크 호출 증가 |
 | Gateway 로컬 캐시 | User 호출 감소 | 스케일아웃 시 캐시 불일치와 무효화 관리 필요 |
-| JWT에 userId·role 포함 | User 재조회 없이 Gateway에서 판단 | 토큰 만료 전 role 변경 즉시 반영 불가 |
+| JWT에 userId·role 포함 | 일반 요청에서 User 재조회 없이 Gateway가 권한 판단 | 토큰 만료 전 role 변경·탈퇴 즉시 반영 불가 |
 
-User 서비스 장애가 인증 전체의 SPOF가 되지 않도록 JWT claim 방식을 선택했습니다. 즉시 role 반영보다 서비스 간 런타임 결합 제거를 우선했고, role 변경 지연은 명시적인 한계로 남겼습니다.
+User 서비스 장애가 일반 요청의 인증 경로 전체를 막지 않도록 JWT claim 방식을 적용했습니다. 이는 사용자 조회 자체를 없앤 성능 개선이 아니라, **일반 권한 판단과 추가 사용자 정보 조회를 분리한 인증 구조 적용**입니다. 최신 사용자 정보가 필요한 API는 User 서비스를 선택 호출하며, role 변경·탈퇴의 즉시 반영은 명시적인 한계로 남겼습니다.
 
 ---
 
 ## 4. Solution
 
-### 1단계 — 서비스 경계 분리
+### 1단계 — 서비스 경계 분리 적용
 
 1. Auth의 dead import 제거
 2. `RequiresAuth`, `RequiresMasterRole`을 common으로 이동
@@ -72,7 +72,7 @@ User 서비스 장애가 인증 전체의 SPOF가 되지 않도록 JWT claim 방
 
 Auth는 common의 계약만 참조하고, User와는 FeignClient 기반 런타임 HTTP 호출로만 통신하도록 변경했습니다.
 
-### 2단계 — Gateway 중심 인증 컨텍스트 전달
+### 2단계 — Gateway 중심 인증 컨텍스트 전달 적용
 
 ```text
 Client
@@ -101,6 +101,13 @@ Client
 
 `CBO 0건`은 User 모듈 소스의 import를 정적 분석해 Auth 패키지 참조가 없음을 확인한 값입니다. 런타임 HTTP 호출까지 0이라는 의미는 아닙니다.
 
+### Redis 적용 범위
+
+- User 상세 조회에는 `@Cacheable` + Redis가 적용되어 반복 DB 조회를 줄입니다.
+- 사용자 정보·역할 변경과 삭제 시 User 캐시를 무효화합니다.
+- Gateway의 JWT 검증과 권한 판단에는 Redis를 사용하지 않습니다.
+- 따라서 Redis를 “실시간 인증”이나 “권한 변경 즉시 반영”의 근거로 사용하지 않습니다.
+
 ### 권한 통합 테스트
 
 | 호출 주체 | 기대 권한 | 결과 |
@@ -123,6 +130,7 @@ Client
 - [Auth/User 컴파일 타임 의존성 제거 커밋](https://github.com/sparta-i4u/sparta-msa/commit/487ed39864757f08ead7c55a9ce08bbaf1222437)
 - [Gateway 우회 경로·MASTER AOP 수정 커밋](https://github.com/sparta-i4u/sparta-msa/commit/e8cb29aa145506fdff564f0d35a53e48599a7da8)
 - [서비스 경계 분리 PR #45](https://github.com/sparta-i4u/sparta-msa/pull/45)
+- [루트 Gradle 잔존 의존 제거·User 캐시 무효화·README 범위 정정](https://github.com/sparta-i4u/sparta-msa/commit/da886c4)
 - [Auth·User·Gateway 통합 테스트 결과 보고서](%5BTest-Report%5D%5B%EB%AF%BC%EC%88%98%E2%80%90User,-Auth,-Gateway-%EB%8F%84%EB%A9%94%EC%9D%B8%5D-%ED%86%B5%ED%95%A9-%ED%85%8C%EC%8A%A4%ED%8A%B8-%EA%B2%B0%EA%B3%BC-%EB%B3%B4%EA%B3%A0%EC%84%9C)
 
 ---
@@ -138,6 +146,7 @@ Client
 ## 8. 남은 한계
 
 - JWT에 포함된 role은 access token 만료 전까지 즉시 갱신되지 않음
+- 탈퇴한 사용자의 기존 access token도 만료 전까지 Gateway 검증을 통과할 수 있음
 - Auth DB와 User DB의 role 동기화 이벤트 미구현
 - 즉시 권한 회수가 필요하면 Redis blacklist와 토큰 재발급 전략 필요
 

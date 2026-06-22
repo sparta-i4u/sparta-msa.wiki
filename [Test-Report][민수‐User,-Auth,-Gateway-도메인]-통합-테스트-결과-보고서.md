@@ -42,7 +42,7 @@
 | TC-2 | 로그인 + JWT 발급 (userId + role 포함) | ✅ PASS | |
 | TC-3 | Gateway → X-User-Id/Role 헤더 전달 | ✅ PASS | Redis Serializable 수정 필요했음 |
 | TC-4 | @RequiresMasterRole AOP 동작 | ✅ PASS | MasterRoleAspect 추가 + GlobalExceptionHandler 추가로 수정 완료 |
-| TC-5 | User 서비스 다운 시 캐시 응답 | ✅ PASS | Redis 캐시로 서비스 장애 내성 |
+| TC-5 | User 조회 Redis 직렬화·캐시 저장 | ✅ PASS | User 프로세스가 실행 중인 조회 캐시 범위 |
 | TC-6 | role 변경 후 기존 토큰 미반영 | ✅ PASS | Auth/User DB 분리로 동기화 지연 확인 |
 
 ---
@@ -154,20 +154,16 @@ Gateway (JwtAuthFilter)
 
 ---
 
-### TC-5: User 서비스 다운 시 요청 처리
+### TC-5: User 조회 Redis 캐시 범위
 
-**시나리오**:
-1. User 서비스 정상 UP 상태에서 사용자 조회 → 200 OK (응답이 Redis에 캐시됨)
-2. User 서비스 종료
-3. 기존 JWT 토큰으로 동일 API 재호출
+**검증 범위**:
+1. User 서비스가 실행 중인 상태에서 사용자 상세 조회
+2. `UserDetailResponseDto` Redis 직렬화
+3. 동일 조회의 Redis 캐시 사용
 
-**결과**: 200 OK (Redis 캐시에서 응답)
+**설계 확인**: `@Cacheable` + Redis는 User 서비스 내부의 반복 DB 조회를 줄입니다.
 
-**설계 확인**: `@Cacheable` + Redis로 User 데이터 캐싱  
-→ User 서비스 장애 시에도 캐시된 데이터로 응답 가능 (장애 내성)  
-→ 단, 캐시 TTL 초과 후에는 503 예상
-
-**Auth 서비스 독립성**: User 서비스 다운 상태에서도 Auth 서비스(JWT 발급/검증)는 독립 동작
+**정정**: User 프로세스 자체를 종료하면 User API는 Redis에 접근할 실행 주체도 함께 사라지므로 캐시 응답을 제공할 수 없습니다. Redis 캐시는 DB 조회 감소 수단이며 User 서비스 장애 대응 수단이 아닙니다. Gateway의 JWT 권한 판단이 User 재조회 없이 동작하는 것과 User 조회 캐시는 서로 다른 범위입니다.
 
 ---
 
@@ -241,7 +237,7 @@ JDK `DefaultSerializer`가 `Serializable`이 아닌 객체를 직렬화하려 �
 | 서비스 기동 (Eureka + Auth + User + Gateway) | ✅ 정상 |
 | Auth → User Feign 호출 (컴파일 타임 의존 제거 후) | ✅ 정상 |
 | Gateway JWT 파싱 + 헤더 전달 | ✅ 정상 |
-| Redis 캐시 장애 내성 | ✅ 동작 확인 |
+| User 상세 조회 Redis 캐시 | ✅ 직렬화·캐시 저장 확인 |
 | AOP 권한 어노테이션 | ✅ MasterRoleAspect 추가 후 정상 동작 |
 | role 동기화 | ⚠️ Auth↔User DB 독립 → 지연 발생 |
 

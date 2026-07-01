@@ -38,10 +38,10 @@
 
 | TC | 항목 | 결과 | 비고 |
 |----|------|------|------|
-| TC-1 | 회원가입 (Auth 저장 + Feign User 생성) | ✅ PASS | |
-| TC-2 | 로그인 + JWT 발급 (userId + role 포함) | ✅ PASS | |
-| TC-3 | Gateway → X-User-Id/Role 헤더 전달 | ✅ PASS | |
-| TC-4 | @RequiresMasterRole AOP 동작 | ✅ PASS | MasterRoleAspect 추가 + GlobalExceptionHandler 추가로 수정 완료 |
+| TC-1 | 회원가입 (Auth 저장 + Feign User 생성) | PASS | |
+| TC-2 | 로그인 + JWT 발급 (userId + role 포함) | PASS | |
+| TC-3 | Gateway → X-User-Id/Role 헤더 전달 | PASS | |
+| TC-4 | @RequiresMasterRole AOP 동작 | PASS | MasterRoleAspect 추가 + GlobalExceptionHandler 추가로 수정 완료 |
 
 ---
 
@@ -110,7 +110,7 @@ Header: Authorization: Bearer <JWT>
 PUT /api/v1/users/{adminUserId}/role/{targetUserId}?newRole=HUB_MANAGER
 ```
 
-**결과**: ✅ PASS
+**결과**: PASS
 
 | 케이스 | HTTP | 메시지 |
 |--------|------|--------|
@@ -150,7 +150,7 @@ Gateway (JwtAuthFilter)
 
 | 우선순위 | 이슈 | 영향 범위 | 권장 조치 |
 |----------|------|-----------|-----------|
-| ~~HIGH~~ | ~~User 서비스에 MasterRoleAspect 없음~~ | ~~권한 우회 가능~~ | ✅ 수정 완료 (MasterRoleAspect 추가) |
+| ~~HIGH~~ | ~~User 서비스에 MasterRoleAspect 없음~~ | ~~권한 우회 가능~~ | 수정 완료 (MasterRoleAspect 추가) |
 
 ---
 
@@ -158,10 +158,10 @@ Gateway (JwtAuthFilter)
 
 | 항목 | 결과 |
 |------|------|
-| 서비스 기동 (Eureka + Auth + User + Gateway) | ✅ 정상 |
-| Auth → User Feign 호출 (컴파일 타임 의존 제거 후) | ✅ 정상 |
-| Gateway JWT 파싱 + 헤더 전달 | ✅ 정상 |
-| AOP 권한 어노테이션 | ✅ MasterRoleAspect 추가 후 정상 동작 |
+| 서비스 기동 (Eureka + Auth + User + Gateway) | 정상 |
+| Auth → User Feign 호출 (컴파일 타임 의존 제거 후) | 정상 |
+| Gateway JWT 파싱 + 헤더 전달 | 정상 |
+| AOP 권한 어노테이션 | MasterRoleAspect 추가 후 정상 동작 |
 
 `refactor/auth-user-dep-v2` 리팩토링 목표(컴파일 타임 의존 제거)는 달성됨.  
 통합 테스트에서 발견한 Gateway 제외 경로와 AOP 누락을 수정해 인증·권한 경로를 완성했습니다.

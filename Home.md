@@ -2,16 +2,6 @@
 
 I4U 팀의 B2B 물류 관리 및 배송 시스템 설계·구현 기록입니다.
 
-## 페이지 구성
-
-| 페이지 | 설명 |
-|---|---|
-| [민수 담당 작업 모음](민수-담당-작업) | User·Auth·Gateway, 인증/권한 흐름, Docker Compose 인프라 담당 문서 모음 |
-| [[Trouble Shooting] 인증 구조 설계와 서비스 경계 분리]([Trouble-Shooting][민수‐User,-Auth,-Gateway-도메인]-인증-구조-설계와-서비스-경계-분리) | Auth → User 직접 참조 제거, Gateway 인증 컨텍스트 전달, AOP 권한 검증 |
-| [[Discussion] User·Auth·Gateway 역할 분리]([Discussion][민수‐User,-Auth,-Gateway-도메인]-MSA설계에-따른-역할분리) | 서비스 책임 경계와 JWT payload 전달 방식 검토 |
-| [[Discussion] Docker Compose 기반 인프라 구성]([Discussion][민수‐전체-도메인]-🐳-Docker-Compose-기반-인프라-구성) | Eureka·Gateway·서비스·PostgreSQL·Redis·Zipkin 통합 실행 환경 |
-| [[Test Report] Auth·User·Gateway 통합 테스트 결과]([Test-Report][민수‐User,-Auth,-Gateway-도메인]-통합-테스트-결과-보고서) | MASTER 200, HUB_MANAGER 403, 미인증 401 응답 검증 |
-
 ## ✅ 성과 요약
 
 | 영역 | 개선·해결한 문제 | 효과 |
@@ -23,15 +13,25 @@ I4U 팀의 B2B 물류 관리 및 배송 시스템 설계·구현 기록입니다
 
 문서는 `문제 → 설계 판단 → 구현 근거 → 검증 → 개선 효과` 흐름으로 구성. 인증 정책 변경이 User 배포로 확산되는 문제를 줄이고, Gateway부터 User 서비스까지 동일한 권한 판단을 유지하는 구조 확인 가능.
 
-## 📌 읽는 순서
+## 📌 추천 읽는 순서
 
-| 순서 | 문서 | 확인할 내용 |
+| 순서 | 문서 | 확인할 강점 |
 |---|---|---|
 | 1 | [민수 담당 작업 모음](민수-담당-작업) | 담당 범위, 핵심 문제, 결과 요약 |
 | 2 | [[Trouble Shooting] 인증 구조 설계와 서비스 경계 분리]([Trouble-Shooting][민수‐User,-Auth,-Gateway-도메인]-인증-구조-설계와-서비스-경계-분리) | 문제 정의, 대안 비교, 구현 근거, 검증 결과 |
 | 3 | [[Discussion] User·Auth·Gateway 역할 분리]([Discussion][민수‐User,-Auth,-Gateway-도메인]-MSA설계에-따른-역할분리) | 서비스 책임 경계와 JWT 기반 인증 컨텍스트 설계 |
 | 4 | [[Discussion] Docker Compose 기반 인프라 구성]([Discussion][민수‐전체-도메인]-🐳-Docker-Compose-기반-인프라-구성) | 로컬 MSA 실행 환경과 서비스 연동 구조 |
 | 5 | [[Test Report] Auth·User·Gateway 통합 테스트 결과]([Test-Report][민수‐User,-Auth,-Gateway-도메인]-통합-테스트-결과-보고서) | MASTER/HUB_MANAGER/미인증 응답 검증 |
+
+## 페이지 구성
+
+| 페이지 | 설명 |
+|---|---|
+| [민수 담당 작업 모음](민수-담당-작업) | User·Auth·Gateway, 인증/권한 흐름, Docker Compose 인프라 담당 문서 모음 |
+| [[Trouble Shooting] 인증 구조 설계와 서비스 경계 분리]([Trouble-Shooting][민수‐User,-Auth,-Gateway-도메인]-인증-구조-설계와-서비스-경계-분리) | Auth → User 직접 참조 제거, Gateway 인증 컨텍스트 전달, AOP 권한 검증 |
+| [[Discussion] User·Auth·Gateway 역할 분리]([Discussion][민수‐User,-Auth,-Gateway-도메인]-MSA설계에-따른-역할분리) | 서비스 책임 경계와 JWT payload 전달 방식 검토 |
+| [[Discussion] Docker Compose 기반 인프라 구성]([Discussion][민수‐전체-도메인]-🐳-Docker-Compose-기반-인프라-구성) | Eureka·Gateway·서비스·PostgreSQL·Redis·Zipkin 통합 실행 환경 |
+| [[Test Report] Auth·User·Gateway 통합 테스트 결과]([Test-Report][민수‐User,-Auth,-Gateway-도메인]-통합-테스트-결과-보고서) | MASTER 200, HUB_MANAGER 403, 미인증 401 응답 검증 |
 
 ## 프로젝트 공통 문서
 

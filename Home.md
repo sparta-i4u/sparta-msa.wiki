@@ -2,7 +2,7 @@
 
 I4U 팀의 B2B 물류 관리 및 배송 시스템 설계·구현 기록입니다.
 
-## 주요 성과
+## 📊 주요 성과
 
 | 영역 | 개선·해결한 문제 | 효과 |
 |---|---|---|
@@ -23,7 +23,7 @@ I4U 팀의 B2B 물류 관리 및 배송 시스템 설계·구현 기록입니다
 | [[Discussion] Docker Compose 기반 인프라 구성]([Discussion][민수‐전체-도메인]-🐳-Docker-Compose-기반-인프라-구성) | Eureka·Gateway·서비스·PostgreSQL·Redis·Zipkin 통합 실행 환경 |
 | [[Test Report] Auth·User·Gateway 통합 테스트 결과]([Test-Report][민수‐User,-Auth,-Gateway-도메인]-통합-테스트-결과-보고서) | MASTER 200, HUB_MANAGER 403, 미인증 401 응답 검증 |
 
-## 추천 읽는 순서
+## 📌 추천 읽는 순서
 
 | 순서 | 문서 | 확인할 강점 |
 |---|---|---|
